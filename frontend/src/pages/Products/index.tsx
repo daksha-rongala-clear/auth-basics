@@ -1,6 +1,9 @@
+import { useNavigate, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useApi } from "../../hooks/useApi";
 import ProductCard from "../../components/ProductCard";
+import toast from "react-hot-toast";
+import { isLoggedIn } from "../../utils";
 import styles from "./Products.module.css";
 
 type Product = {
@@ -13,6 +16,8 @@ type Product = {
 
 const Products = () => {
   const { apiFetch } = useApi();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +42,14 @@ const Products = () => {
   }, [apiFetch]);
 
   const handleAddToCart = async (productId: number) => {
+    if (!isLoggedIn()) {
+      toast.error("You need to login to perform this action.", {
+        duration: 3000,
+      });
+      navigate("/login", { state: { from: location.pathname } });
+      return;
+    }
+
     const response = await apiFetch("/add-to-cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -44,6 +57,9 @@ const Products = () => {
     });
 
     if (response.ok) {
+      toast.success("Added to cart!", {
+        duration: 2000,
+      });
       console.log("Added to cart:", productId);
     }
   };
