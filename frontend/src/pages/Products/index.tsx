@@ -14,13 +14,38 @@ type Product = {
   description: string;
 };
 
+type CartItem = {
+  productId: number;
+  quantity: number;
+};
+
 const Products = () => {
   const { apiFetch } = useApi();
   const navigate = useNavigate();
   const location = useLocation();
   const [products, setProducts] = useState<Product[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const fetchCart = async () => {
+    if (!isLoggedIn()) {
+      return;
+    }
+
+    try {
+      const response = await apiFetch("/cart");
+      if (response.ok) {
+        const data = await response.json();
+        setCart(data.cart.map((item: any) => ({ 
+          productId: item.productId, 
+          quantity: item.quantity 
+        })));
+      }
+    } catch (err) {
+      console.error("Failed to fetch cart:", err);
+    }
+  };
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -39,7 +64,13 @@ const Products = () => {
     };
 
     fetchProducts();
+    fetchCart();
   }, [apiFetch]);
+
+  const getProductQuantityInCart = (productId: number): number => {
+    const cartItem = cart.find(item => item.productId === productId);
+    return cartItem ? cartItem.quantity : 0;
+  };
 
   const handleAddToCart = async (productId: number) => {
     if (!isLoggedIn()) {
@@ -60,7 +91,23 @@ const Products = () => {
       toast.success("Added to cart!", {
         duration: 2000,
       });
-      console.log("Added to cart:", productId);
+      await fetchCart();
+    }
+  };
+
+  const handleUpdateQuantity = async (productId: number, newQuantity: number) => {
+    try {
+      const response = await apiFetch("/cart/update", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId, quantity: newQuantity }),
+      });
+
+      if (response.ok) {
+        await fetchCart();
+      }
+    } catch (err) {
+      console.error("Failed to update quantity:", err);
     }
   };
 
@@ -80,7 +127,9 @@ const Products = () => {
           <ProductCard
             key={product.id}
             product={product}
+            quantityInCart={getProductQuantityInCart(product.id)}
             onAddToCart={handleAddToCart}
+            onUpdateQuantity={handleUpdateQuantity}
           />
         ))}
       </div>
